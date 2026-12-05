@@ -3,9 +3,9 @@
 // directory shared only with the HA pod; no network API is added.
 import { spawn, execFile } from 'node:child_process';
 import { createServer } from 'node:http';
-import { chmod, copyFile, mkdir, mkdtemp, open, readFile, readdir, lstat, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, open, readFile, readdir, lstat, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
 
@@ -17,45 +17,50 @@ function transient(name) {
   return name === 'matter.lock' || name === 'matter.pid' || /\.tmp(\.|$)/.test(name);
 }
 
-// Copy the storage tree while Matter keeps writing to it.
-//
-// matter.js persists key/value state as an append-only write-ahead log plus a
-// snapshot that is replaced atomically by rename. While the server runs it
-// never deletes log segments, only appends to the newest one and compresses
-// rotated ones. Copying every log segment before the snapshot therefore yields
-// a state the server can load: commits already covered by a newer snapshot are
-// skipped on replay, and a torn final line is ignored with a warning.
-// Subdirectories are copied before files so `wal/` precedes `snapshot.json.gz`.
-async function copyTree(source, target) {
-  await mkdir(target, { recursive: true });
-  const entries = await readdir(source);
-  const kinds = await Promise.all(entries.map(async name => {
-    const stat = await lstat(join(source, name));
-    if (stat.isDirectory()) return 'dir';
-    if (stat.isFile()) return 'file';
-    throw new Error('Matter data contains a non-regular file');
-  }));
-  const named = entries.map((name, index) => ({ name, kind: kinds[index] }));
-  for (const { name } of named.filter(e => e.kind === 'dir').sort((a, b) => a.name.localeCompare(b.name))) {
-    await copyTree(join(source, name), join(target, name));
-  }
-  for (const { name } of named.filter(e => e.kind === 'file' && !transient(e.name)).sort((a, b) => a.name.localeCompare(b.name))) {
-    await copyFile(join(source, name), join(target, name));
-  }
-}
-
-// A rotated log segment can be compressed and removed between listing and
-// copying. That window is tiny; retrying the whole copy makes it harmless.
-export async function copyState(source, target, attempts = 3) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await copyTree(source, target);
-      return;
-    } catch (error) {
-      await rm(target, { recursive: true, force: true });
-      if (error.code !== 'ENOENT' || attempt >= attempts) throw error;
+// A running WAL store can rotate its two snapshots, compress or prune segments,
+// and append new commits during a copy. Compare both inventories around the
+// copy so the archive always comes from one stable view of the persistent files.
+async function inventory(root, relative = '', entries = []) {
+  const names = await readdir(join(root, relative));
+  for (const name of names.sort()) {
+    if (transient(name)) continue;
+    const path = join(relative, name);
+    const stat = await lstat(join(root, path), { bigint: true });
+    if (stat.isDirectory()) {
+      entries.push({ path, directory: true, ino: stat.ino });
+      await inventory(root, path, entries);
+    } else if (stat.isFile()) {
+      entries.push({ path, ino: stat.ino, size: stat.size, ctime: stat.ctimeNs });
+    } else {
+      throw new Error('Matter data contains a non-regular file');
     }
   }
+  return entries;
+}
+
+// The reader chooses by modification time when both snapshot encodings exist.
+function copyPersistentFile(source, target) {
+  return cp(source, target, { preserveTimestamps: true });
+}
+
+export async function copyState(source, target, attempts = 3, copy = copyPersistentFile) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const before = await inventory(source);
+      await mkdir(target, { recursive: true });
+      for (const { path, directory } of before) {
+        if (directory) await mkdir(join(target, path));
+        else await copy(join(source, path), join(target, path));
+      }
+      if (isDeepStrictEqual(before, await inventory(source))) return;
+    } catch (error) {
+      await rm(target, { recursive: true, force: true });
+      if (error.code !== 'ENOENT' || attempt === attempts) throw error;
+      continue;
+    }
+    await rm(target, { recursive: true, force: true });
+  }
+  throw new Error('Matter storage changed during every snapshot attempt');
 }
 
 export async function archiveState({ storage, backup, image }) {

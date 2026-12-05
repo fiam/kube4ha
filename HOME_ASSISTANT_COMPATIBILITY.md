@@ -7,14 +7,14 @@ treated as a compatibility migration and tested on a new disposable volume.
 
 ## Verified baseline
 
-Last verified: **2026-10-28**. The Home Assistant and supporting-service
-upgrade scopes and exclusions are recorded separately below.
+Matter Server was verified on **2026-12-05**. The Home Assistant and other
+service baselines date to **2026-10-28**. Each audit below records its scope.
 
 | Contract | Verified value |
 | --- | --- |
 | Home Assistant Core image | `2026.10.4` |
 | HACS | `2.0.5` (latest release checked; checksum unchanged) |
-| Matter Server / Python client | `1.5.5` / `1.4.0` |
+| Matter Server / Python client | `1.6.1` / `1.4.0` |
 | cloudflared image | `2026.10.5` |
 | Zigbee2MQTT image | `2.14.2` |
 | Resulting HTTP storage | `.storage/http`, store `2.2` |
@@ -70,7 +70,7 @@ change in any Home Assistant release, including a patch release.
 | Restore mode | Starting with only `default_config:` exposes Home Assistant's native onboarding backup upload flow and a restored `/config` takes over | A release may require different bootstrap configuration or restore steps. |
 | Custom integration files | A user-selected integration remains compatible with the pinned Home Assistant image and can run from its chart-managed directory on the writable configuration volume | Home Assistant can reject or fail to load the integration even though artifact verification and installation succeeded. |
 | `files/kube4ha_matter_backup/backup.py` | The documented pre/post-backup platform runs before configuration archiving and propagates snapshot failures | Backups may omit current Matter state or incorrectly succeed with stale state. |
-| `files/matter/supervisor.mjs` and `initialize.py` | The pinned matter.js storage keeps key/value state as an append-only WAL (`wal/*.jsonl`, compressed once rotated) plus a `snapshot.json.gz` replaced by rename, never deletes segments while running, skips replayed commits already covered by a newer snapshot, tolerates a torn final log line, and reopens a copied tree without `matter.lock` or `matter.pid` | A live snapshot could be inconsistent or a restored fabric could fail to load. |
+| `files/matter/supervisor.mjs` and `initialize.py` | The pinned matter.js storage uses numbered WAL segments and rotates a current and previous snapshot. It may compress or delete segments online. The supervisor must take a stable copy of all persistent files and omit runtime locks, PIDs and temporary files. | A live snapshot could be inconsistent or a restored fabric could fail to load. |
 | `templates/matter-deployment.yaml` | The Matter integration reconnects to `ws://127.0.0.1:<port>/ws` on its own after the separate Matter pod restarts, and tolerates the server being absent while Home Assistant starts | The integration could stay failed after a controller restart or block Home Assistant startup. |
 | `templates/zigbee2mqtt-backup-cronjob.yaml` | Home Assistant continues archiving non-excluded files beneath `/config`, including the staged Zigbee2MQTT ZIP | A native backup may omit the Zigbee2MQTT recovery snapshot even though the CronJob succeeds. |
 
@@ -115,7 +115,7 @@ code, constants, schemas, migrations, and tests—not just release notes.
 - [Matter client requirements](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/matter/manifest.json)
 - [Matter integration setup](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/matter/__init__.py)
 - [Documented pre/post-backup platform](https://developers.home-assistant.io/docs/core/platform/backup/)
-- [Matter Server 1.5.5 CLI and container contract](https://github.com/matter-js/matterjs-server/blob/v1.5.5/docs/docker.md)
+- [Matter Server 1.6.1 CLI and container contract](https://github.com/matter-js/matterjs-server/blob/v1.6.1/docs/docker.md)
 - [Cloudflare R2 config flow](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/cloudflare_r2/config_flow.py)
 - [Backup WebSocket command schemas](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/backup/websocket.py)
 - [Automatic schedule and retention model](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/backup/config.py)
@@ -558,3 +558,26 @@ or new R2 bucket test is part of this service-image update.
 Sources: [Matter 1.5.5 changelog](https://github.com/matter-js/matterjs-server/blob/v1.5.5/CHANGELOG.md),
 [Zigbee2MQTT 2.14.2](https://github.com/Koenkk/zigbee2mqtt/releases/tag/2.14.2),
 [cloudflared changes](https://github.com/cloudflare/cloudflared/compare/2026.8.3...2026.10.5).
+
+
+## December 2026 Matter Server upgrade
+
+The chart upgrades Matter Server from `1.5.5` to `1.6.1`. Home Assistant
+`2026.10.4` and its `1.4.0` Python client connected to WebSocket schema 15.
+The new image still runs as UID/GID 1000 with the existing CLI entrypoint,
+loopback health endpoint, storage mount and time synchronization settings.
+[Upstream release](https://github.com/matter-js/matterjs-server/releases/tag/v1.6.1).
+
+The bundled matter.js `0.18.1` WAL driver keeps a previous snapshot and
+prunes old log segments during online maintenance. The supervisor now verifies
+the file inventory around the copy and retries if it changes. It preserves
+modification times because the reader uses them to choose between snapshot
+encodings. A rotation-and-pruning regression test exercises this behavior.
+
+A fresh Kind installation first ran the previous chart with HA, MQTT and
+Matter Server 1.5.5. An in-place Helm upgrade preserved the fabric and config
+entry IDs. A native HA backup staged a snapshot tagged with the new image.
+Restoring into an empty Matter PVC recovered the same fabric. HA reconnected
+automatically after the restored controller applied its timezone. The Matter,
+MQTT and backup-helper entries loaded. The chart and script checks passed,
+including all ten supervisor tests in the exact Matter Server image.

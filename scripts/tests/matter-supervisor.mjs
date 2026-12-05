@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, readFile, rename, rm, stat, symlink, unlink, utimes, writeFile } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -107,17 +107,45 @@ test('copy skips runtime and temporary files', async t => {
   await writeFile(join(source, 'wal/00000001.jsonl'), 'a\n');
   await writeFile(join(source, 'wal/00000002.jsonl'), 'b\n');
   await writeFile(join(source, 'snapshot.json.gz'), 's');
+  const timestamp = new Date('2025-01-02T03:04:05.000Z');
+  await utimes(join(source, 'snapshot.json.gz'), timestamp, timestamp);
   await writeFile(join(source, 'head.json.gz'), 'h');
   await writeFile(join(source, 'matter.lock'), '');
   await writeFile(join(source, 'matter.pid'), '1 token');
   await writeFile(join(source, 'snapshot.tmp.json.gz'), 'partial');
   await writeFile(join(source, 'wal/00000002.jsonl.gz.tmp'), 'compressing');
   await copyState(source, join(root, 'copy'));
+  assert.equal((await stat(join(root, 'copy/snapshot.json.gz'))).mtimeMs, timestamp.getTime());
   assert.deepEqual(execFileSync('find', ['copy', '-type', 'f'], { cwd: root, encoding: 'utf8' }).trim().split('\n').sort(),
     ['copy/head.json.gz', 'copy/snapshot.json.gz', 'copy/wal/00000001.jsonl', 'copy/wal/00000002.jsonl']);
   await symlink('/outside', join(source, 'wal/link'));
   await assert.rejects(copyState(source, join(root, 'copy2')), { message: 'Matter data contains a non-regular file' });
   await assert.rejects(readFile(join(root, 'copy2/snapshot.json.gz')), { code: 'ENOENT' });
+});
+
+test('a rotated snapshot and pruned WAL are copied from the same generation', async t => {
+  const root = await mkdtemp('/tmp/kube4ha-matter-rotate-');
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const source = join(root, 'server');
+  const target = join(root, 'copy');
+  const snapshot = join(source, 'snapshot.json.gz');
+  const segment = join(source, 'wal/00000001.jsonl');
+  await mkdir(join(source, 'wal'), { recursive: true });
+  await writeFile(snapshot, 'first');
+  await writeFile(segment, 'commit');
+  let rotated = false;
+  await copyState(source, target, 3, async (from, to) => {
+    await copyFile(from, to);
+    if (!rotated && from === segment) {
+      rotated = true;
+      await rename(snapshot, join(source, 'snapshot.prev.json.gz'));
+      await writeFile(snapshot, 'second');
+      await unlink(segment);
+    }
+  });
+  assert.equal(await readFile(join(target, 'snapshot.json.gz'), 'utf8'), 'second');
+  assert.equal(await readFile(join(target, 'snapshot.prev.json.gz'), 'utf8'), 'first');
+  await assert.rejects(readFile(join(target, 'wal/00000001.jsonl')), { code: 'ENOENT' });
 });
 
 test('shutdown stops Matter gracefully', async t => {

@@ -108,12 +108,11 @@ and atomically replaces:
 
 The archive records its format, Matter image, and creation time. Matter keeps
 running throughout, so paired devices keep their sessions and no reconnection
-follows a backup. The copy is consistent because matter.js stores state as an
-append-only write-ahead log plus a snapshot that is replaced atomically: the
-supervisor copies every log segment before the snapshot, skips the lock, PID,
-and temporary files, and the server ignores commits already covered by a newer
-snapshot as well as a torn final log line. An invalid or incomplete archive
-fails the native backup and preserves the previous archive. Check failures in
+follows a backup. The supervisor checks the file inventory before and after each
+copy. If a snapshot rotates, a log segment is pruned, or a file changes during
+the copy, it discards that copy and retries, up to three attempts. A failed
+attempt sequence leaves the previous archive available and fails the native
+backup. Check failures in
 Home Assistant's backup settings.
 
 Home Assistant includes the snapshot in its native backup, using the same

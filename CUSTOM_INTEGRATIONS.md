@@ -1,7 +1,6 @@
 # Home Assistant custom integrations
 
-The chart installs HACS from a pinned, checksum-verified release archive by
-default. It also bundles `kube4ha_matter_backup`, a small chart-owned integration
+The chart bundles `kube4ha_matter_backup`, a small chart-owned integration
 that connects Home Assistant's native pre-backup hook to the Matter supervisor.
 Its Python source is packaged in the chart and copied from a ConfigMap to the
 writable configuration PVC, never mounted read-only below `/config`. The
@@ -132,39 +131,19 @@ restarts but not deletion of the Kind cluster. This workflow is for testing a
 local working tree only; use an immutable, checksum-pinned artifact for a
 long-lived deployment.
 
-## HACS
+## Marketplace and existing HACS installations
 
-The chart installs [HACS](https://hacs.xyz) by default through a dedicated
-init container. Delivery follows the same rules as `customComponents.remote`:
-the `hacs.version` release archive is fetched from GitHub, verified against
-`hacs.sha256`, and staged atomically into `/config/custom_components/hacs` on
-the writable PVC. Both archive installers clear their
-extraction scratch directory before each attempt: Kubernetes can rerun init
-containers after a node reboot while retaining their `emptyDir` files. This
-prevents overwrite prompts and stale files from blocking or contaminating a
-retry.
+Home Assistant includes Marketplace starting with Core 2026.11. The chart
+leaves initial setup and migration to Home Assistant. Older Core versions retain
+an existing chart-installed HACS release. When the deployment selects Core
+2026.11.0 or a newer stable release, the reconciler removes the old release
+directory recorded in the chart’s ownership file.
+It preserves development checkouts and symlinks. Core migrates the HACS storage,
+repository metadata and dashboard resources during startup. Keep a native backup
+from the older release for rollback. [Home Assistant Marketplace](https://www.home-assistant.io/integrations/marketplace/)
 
-The default version is maintained in lockstep with the
-chart's default Home Assistant image: whenever the Home Assistant version pin
-changes, bump `hacs.version` to the latest HACS release supporting it and
-recompute the digest:
-
-```sh
-curl -fsSLO https://github.com/hacs/integration/releases/download/<version>/hacs.zip
-shasum -a 256 hacs.zip
-```
-
-Setup is manual: HACS authenticates through GitHub's interactive device flow,
-which the onboarding hook cannot drive, so finish configuration once in the UI
-(Settings → Devices & services → Add integration → HACS).
-
-Integrations that HACS itself installs into `custom_components/` are
-unmanaged and unpinned; the chart's reconciler never touches them, and the
-immutability guarantees above do not apply. Prefer migrating long-lived
-integrations to `customComponents.remote` entries. Setting
-`hacs.enabled: false` removes only the managed `hacs` directory on the next
-rollout — HACS-installed integrations and HACS `.storage` data remain, so
-remove them through the UI first.
+Use the chart’s checksum-pinned remote integration mechanism for components
+whose exact version the deployment manages.
 
 ## Upgrades and removal
 

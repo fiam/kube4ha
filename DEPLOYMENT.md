@@ -448,7 +448,7 @@ Do not put the Cloudflare token, passwords, or generated Zigbee keys in either
 configuration file. They are retained only in encrypted OpenTofu state. Keep
 the recovery passphrase in a password manager.
 
-The chart installs HACS and its Matter backup integration by default. For
+The chart supplies its Matter backup integration. For
 additional custom integrations, declare a public immutable archive in
 `homeassistant_remote_custom_components` or use a repository-local source in
 private Helm values. Follow [CUSTOM_INTEGRATIONS.md](CUSTOM_INTEGRATIONS.md)

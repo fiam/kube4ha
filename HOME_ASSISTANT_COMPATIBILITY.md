@@ -13,7 +13,6 @@ service baselines date to **2026-10-28**. Each audit below records its scope.
 | Contract | Verified value |
 | --- | --- |
 | Home Assistant Core image | `2026.10.4` |
-| HACS | `2.0.5` (latest release checked; checksum unchanged) |
 | Matter Server / Python client | `1.6.1` / `1.4.0` |
 | cloudflared image | `2026.10.5` |
 | Zigbee2MQTT image | `2.14.4` |
@@ -30,7 +29,7 @@ service baselines date to **2026-10-28**. Each audit below records its scope.
 | Integration flow endpoint | `/api/config/config_entries/flow` |
 | HTTP settings commands | `http/config`, `http/config/configure`, `http/config/promote` |
 | Onboarding steps | `user`, `core_config`, `analytics`, `integration` |
-| Custom integration delivery | HACS installed by default from a pinned release; checksum-pinned remote installation and writable-PVC restore verified |
+| Custom integration delivery | Checksum-pinned remote installation and writable-PVC restore verified |
 | Zigbee2MQTT snapshot staging | hourly CronJob; validated latest ZIP under `/config/.domotic/zigbee2mqtt` |
 
 The current default is `/config/.kube4ha/zigbee2mqtt`. The staging directory is
@@ -136,10 +135,7 @@ required payloads and migration behavior more precisely than user-facing docs.
 2. Audit every source above at that tag. Update the version table, API
    payloads, onboarding client, and tests before changing the image pin.
 3. Audit every user-configured custom integration against the proposed image.
-   Upgrade or remove incompatible integrations before testing the stack. Bump
-   the default `hacs.version` and `hacs.sha256` to the latest HACS release
-   supporting the proposed Home Assistant version, and exercise HACS in the
-   Kind test.
+   Upgrade or remove incompatible integrations before testing the stack.
 4. Run `task check`.
 5. Create a fresh Kind cluster and Home Assistant PVC. Bootstrap isolated R2
    state and backup buckets, then supply the required seed-mode credentials
@@ -334,8 +330,8 @@ preserved the last valid archive and removed its temporary files. Inclusion in
 a native R2 backup and recovery of the valid staged ZIP were verified. Import
 into a new Zigbee2MQTT volume has not yet been exercised.
 
-The chart installs HACS by default from a checksum-pinned release archive;
-user-selected integrations remain opt-in. A checksum-pinned
+The chart used in this audit installed HACS from a checksum-pinned release
+archive. User-selected integrations were opt-in. A checksum-pinned
 remote integration was installed at runtime and survived the R2 backup and
 restore test. The first restore attempt also exposed why read-only submounts
 below `/config` are unsafe: Home Assistant must clear that directory during

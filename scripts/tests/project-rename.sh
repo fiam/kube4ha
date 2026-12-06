@@ -70,7 +70,6 @@ root, temporary = map(pathlib.Path, sys.argv[1:])
 rendered = subprocess.check_output([
     "helm", "template", "kube4ha", str(root / "charts/kube4ha"),
     "-f", str(root / "examples/values-minimal.yaml"),
-    "--set", "homeassistant.hacs.enabled=false",
 ], text=True)
 container = rendered.split("        - name: custom-components-reconcile\n", 1)[1]
 script = textwrap.dedent(container.split("            - |\n", 1)[1].split("          volumeMounts:", 1)[0])

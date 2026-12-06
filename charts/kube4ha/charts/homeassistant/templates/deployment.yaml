@@ -23,17 +23,6 @@
 {{- end }}
 {{- $_ := set $componentNames $component.name true }}
 {{- end }}
-{{- if .Values.hacs.enabled }}
-{{- if not (regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+$" .Values.hacs.version) }}
-{{- fail "hacs.version must be an exact release version such as 2.0.5" }}
-{{- end }}
-{{- if not (regexMatch "^[a-fA-F0-9]{64}$" .Values.hacs.sha256) }}
-{{- fail "hacs.sha256 must contain 64 hexadecimal characters" }}
-{{- end }}
-{{- if hasKey $componentNames "hacs" }}
-{{- fail "customComponents must not declare hacs while hacs.enabled is true" }}
-{{- end }}
-{{- end }}
 {{- if and (or .Values.matterServer.backup.enabled .Values.matterServer.timeSync.enabled) (hasKey $componentNames "kube4ha_matter_backup") }}
 {{- fail "kube4ha_matter_backup is reserved for the chart's native Matter backup integration" }}
 {{- end }}
@@ -69,9 +58,6 @@ spec:
         configmap.revision: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- if or .Values.customComponents.local .Values.customComponents.remote }}
         custom-components.revision: {{ printf "%s\n%s" (include (print $.Template.BasePath "/custom-components-configmaps.yaml") .) (toJson .Values.customComponents.remote) | sha256sum }}
-        {{- end }}
-        {{- if .Values.hacs.enabled }}
-        hacs.revision: {{ toJson .Values.hacs | sha256sum }}
         {{- end }}
         {{- if or .Values.matterServer.backup.enabled .Values.matterServer.timeSync.enabled }}
         matter-helper.revision: {{ (.Files.Glob "files/kube4ha_matter_backup/*").AsConfig | sha256sum }}
@@ -275,49 +261,6 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
         {{- end }}
-        {{- if .Values.hacs.enabled }}
-        - name: hacs-install
-          image: "{{ .Values.customComponents.installer.image.repository }}:{{ .Values.customComponents.installer.image.tag }}"
-          imagePullPolicy: {{ .Values.customComponents.installer.image.pullPolicy }}
-          command:
-            - /bin/sh
-            - -c
-          args:
-            - |
-              set -eu
-              target="/config/custom_components/hacs"
-              staging="/config/custom_components/.hacs.tmp"
-              # emptyDir survives init-container retries and node reboots.
-              rm -rf /work/unpacked
-              mkdir -p /work/unpacked /config/custom_components
-              wget -q -O /work/hacs.zip "$HACS_URL"
-              echo "$HACS_SHA256  /work/hacs.zip" | sha256sum -c -
-              if unzip -l /work/hacs.zip | awk 'NR > 3 && NF >= 4 { print $4 }' | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
-                echo "HACS archive contains an unsafe path" >&2
-                exit 1
-              fi
-              unzip -q /work/hacs.zip -d /work/unpacked
-              test -f /work/unpacked/manifest.json
-              rm -rf "$staging"
-              mkdir -p "$staging"
-              cp -R /work/unpacked/. "$staging/"
-              rm -rf "$target"
-              mv "$staging" "$target"
-          env:
-            - name: HACS_URL
-              value: "https://github.com/hacs/integration/releases/download/{{ .Values.hacs.version }}/hacs.zip"
-            - name: HACS_SHA256
-              value: {{ lower .Values.hacs.sha256 | quote }}
-          volumeMounts:
-            - name: config
-              mountPath: /config
-            - name: hacs-work
-              mountPath: /work
-          {{- with .Values.customComponents.installer.resources }}
-          resources:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-        {{- end }}
         - name: custom-components-reconcile
           image: "{{ .Values.customComponents.installer.image.repository }}:{{ .Values.customComponents.installer.image.tag }}"
           imagePullPolicy: {{ .Values.customComponents.installer.image.pullPolicy }}
@@ -339,20 +282,30 @@ spec:
               {{- range $component := concat .Values.customComponents.local .Values.customComponents.remote }}
               {{ $component.name }}
               {{- end }}
-              {{- if .Values.hacs.enabled }}
-              hacs
-              {{- end }}
               {{- if or .Values.matterServer.backup.enabled .Values.matterServer.timeSync.enabled }}
               kube4ha_matter_backup
               {{- end }}
               EOF
+              {{- $coreTag := .Values.image.tag | default .Chart.AppVersion | toString }}
+              {{- if not (and (regexMatch "^[0-9]+[.][0-9]+[.][0-9]+$" $coreTag) (semverCompare ">=2026.11.0" $coreTag)) }}
+              # Keep the existing release on older Core until Marketplace can migrate it.
+              if [ -d /config/custom_components/hacs ] && [ -f "$state_file" ] &&
+                 grep -Fxq hacs "$state_file" && ! grep -Fxq hacs "$desired_file"; then
+                echo hacs >> "$desired_file"
+              fi
+              {{- end }}
               if [ -f "$state_file" ]; then
                 while IFS= read -r component_name; do
                   case "$component_name" in
                     ''|*[!a-z0-9_]*) continue ;;
                   esac
                   if ! grep -Fx "$component_name" "$desired_file" >/dev/null; then
-                    rm -rf "/config/custom_components/$component_name"
+                    target="/config/custom_components/$component_name"
+                    # The former HACS installer owned a release archive. Preserve local checkouts.
+                    if [ "$component_name" = hacs ] && { [ -L "$target" ] || [ -e "$target/.git" ]; }; then
+                      continue
+                    fi
+                    rm -rf "$target"
                   fi
                 done < "$state_file"
               fi
@@ -446,10 +399,6 @@ spec:
         {{- range $component := .Values.customComponents.remote }}
         {{- $componentKey := include "homeassistant.customComponentKey" $component.name }}
         - name: custom-{{ $componentKey }}-work
-          emptyDir: {}
-        {{- end }}
-        {{- if .Values.hacs.enabled }}
-        - name: hacs-work
           emptyDir: {}
         {{- end }}
         {{- if .Values.hostDbus.enabled }}

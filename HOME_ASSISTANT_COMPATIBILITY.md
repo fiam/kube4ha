@@ -7,30 +7,30 @@ treated as a compatibility migration and tested on a new disposable volume.
 
 ## Verified baseline
 
-Matter Server was verified on **2026-12-05**. The Home Assistant and other
-service baselines date to **2026-10-28**. Each audit below records its scope.
+Home Assistant Core was verified in Kind on **2026-12-06**. The individual audit records below describe the scope of each service check.
 
 | Contract | Verified value |
 | --- | --- |
-| Home Assistant Core image | `2026.10.4` |
-| Matter Server / Python client | `1.6.1` / `1.4.0` |
+| Home Assistant Core image | `2026.12.0` |
+| Marketplace | Built into Core. Existing HACS repositories and dashboard resources migrate during startup. |
+| Matter Server / Python client | `1.6.1` / `1.6.1` |
 | cloudflared image | `2026.10.5` |
 | Zigbee2MQTT image | `2.14.4` |
-| Resulting HTTP storage | `.storage/http`, store `2.2` |
+| Resulting HTTP storage | `.storage/http`, store `3.2` |
 | Resulting core configuration storage | `.storage/core.config`, store `1.4` |
 | Resulting config-entry storage | `.storage/core.config_entries`, store `1.5` |
 | MQTT config flow result | entry `2.1`, protocol `5`, transport `tcp` |
-| Cloudflare R2 config flow result | entry `1.1` (September baseline; October form/source audit only) |
-| Resulting backup storage | `.storage/backup`, store `1.7` (September baseline) |
-| Seeded automatic backup | September baseline: daily, R2 only, seven copies; protection follows the optional password |
+| Cloudflare R2 config flow result | entry `1.1` |
+| Resulting backup storage | `.storage/backup`, store `1.9` |
+| Seeded automatic backup | Daily, R2 only, seven copies, password protected in Kind |
 | Core settings command | `config/core/update` |
 | Reconciled core settings | location name, external URL, internal URL |
 | Config-entry lookup command | `config_entries/get` |
 | Integration flow endpoint | `/api/config/config_entries/flow` |
 | HTTP settings commands | `http/config`, `http/config/configure`, `http/config/promote` |
 | Onboarding steps | `user`, `core_config`, `analytics`, `integration` |
-| Custom integration delivery | Checksum-pinned remote installation and writable-PVC restore verified |
-| Zigbee2MQTT snapshot staging | hourly CronJob; validated latest ZIP under `/config/.domotic/zigbee2mqtt` |
+| Custom integration delivery | Native Marketplace, pinned remote archives and writable configuration volume |
+| Zigbee2MQTT snapshot staging | Hourly CronJob, validated ZIP under `/config/.kube4ha/zigbee2mqtt` |
 
 The current default is `/config/.kube4ha/zigbee2mqtt`. The staging directory is
 configurable with `homeassistant.zigbee2mqttBackup.directory`.
@@ -95,35 +95,35 @@ changing their delivery contract.
 
 ## Sources to inspect for every upgrade
 
-Replace `2026.10.4` in these links with the proposed exact tag and compare the
+Replace `2026.12.0` in these links with the proposed exact tag and compare the
 code, constants, schemas, migrations, and tests—not just release notes.
 
-- [Onboarding views and payloads](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/onboarding/views.py)
-- [Login-flow HTTP views](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/auth/login_flow.py)
+- [Onboarding views and payloads](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/onboarding/views.py)
+- [Login-flow HTTP views](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/auth/login_flow.py)
 - [Documented token and revocation API](https://developers.home-assistant.io/docs/auth_api/)
-- [Core-settings WebSocket command](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/config/core.py)
-- [Config-entry flow HTTP views and lookup command](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/config/config_entries.py)
-- [HTTP user-configuration WebSocket commands](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/http/websocket_api.py)
-- [HTTP storage schema](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/http/config.py)
-- [Config-entry storage and migrations](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/config_entries.py)
-- [MQTT config flow](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/mqtt/config_flow.py)
-- [MQTT config-flow tests](https://github.com/home-assistant/core/blob/2026.10.4/tests/components/mqtt/test_config_flow.py)
-- [MQTT constants](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/mqtt/const.py)
-- [Matter config flow](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/matter/config_flow.py)
-- [Matter config-flow tests](https://github.com/home-assistant/core/blob/2026.10.4/tests/components/matter/test_config_flow.py)
-- [Matter client requirements](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/matter/manifest.json)
-- [Matter integration setup](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/matter/__init__.py)
+- [Core-settings WebSocket command](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/config/core.py)
+- [Config-entry flow HTTP views and lookup command](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/config/config_entries.py)
+- [HTTP user-configuration WebSocket commands](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/http/websocket_api.py)
+- [HTTP storage schema](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/http/config.py)
+- [Config-entry storage and migrations](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/config_entries.py)
+- [MQTT config flow](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/mqtt/config_flow.py)
+- [MQTT config-flow tests](https://github.com/home-assistant/core/blob/2026.12.0/tests/components/mqtt/test_config_flow.py)
+- [MQTT constants](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/mqtt/const.py)
+- [Matter config flow](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/matter/config_flow.py)
+- [Matter config-flow tests](https://github.com/home-assistant/core/blob/2026.12.0/tests/components/matter/test_config_flow.py)
+- [Matter client requirements](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/matter/manifest.json)
+- [Matter integration setup](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/matter/__init__.py)
 - [Documented pre/post-backup platform](https://developers.home-assistant.io/docs/core/platform/backup/)
 - [Matter Server 1.6.1 CLI and container contract](https://github.com/matter-js/matterjs-server/blob/v1.6.1/docs/docker.md)
-- [Cloudflare R2 config flow](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/cloudflare_r2/config_flow.py)
-- [Backup WebSocket command schemas](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/backup/websocket.py)
-- [Automatic schedule and retention model](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/backup/config.py)
-- [Backup agent ID contract](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/backup/agent.py)
-- [Cloudflare R2 backup agent](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/cloudflare_r2/backup.py)
-- [Native onboarding backup views](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/backup/onboarding.py)
-- [Startup-time backup restoration](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/backup_restore.py)
+- [Cloudflare R2 config flow](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/cloudflare_r2/config_flow.py)
+- [Backup WebSocket command schemas](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/backup/websocket.py)
+- [Automatic schedule and retention model](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/backup/config.py)
+- [Backup agent ID contract](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/backup/agent.py)
+- [Cloudflare R2 backup agent](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/cloudflare_r2/backup.py)
+- [Native onboarding backup views](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/backup/onboarding.py)
+- [Startup-time backup restoration](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/backup_restore.py)
 - [Native backup documentation](https://www.home-assistant.io/integrations/backup/)
-- [Core backup archive construction and exclusions](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/backup/manager.py)
+- [Core backup archive construction and exclusions](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/backup/manager.py)
 - [Zigbee2MQTT backup request](https://www.zigbee2mqtt.io/guide/usage/mqtt_topics_and_messages.html#zigbee2mqttbridgerequestbackup)
 
 Inspect the tests beside these source files as well. They often document
@@ -135,7 +135,8 @@ required payloads and migration behavior more precisely than user-facing docs.
 2. Audit every source above at that tag. Update the version table, API
    payloads, onboarding client, and tests before changing the image pin.
 3. Audit every user-configured custom integration against the proposed image.
-   Upgrade or remove incompatible integrations before testing the stack.
+   Exercise their config flows and offline suites. Verify Marketplace on a fresh
+   volume and migrate a populated HACS fixture when crossing that boundary.
 4. Run `task check`.
 5. Create a fresh Kind cluster and Home Assistant PVC. Bootstrap isolated R2
    state and backup buckets, then supply the required seed-mode credentials
@@ -186,6 +187,40 @@ required payloads and migration behavior more precisely than user-facing docs.
 Do not test an upgrade first against the production PVC. Preserve a native
 Home Assistant backup, encrypted OpenTofu state, and the Zigbee network
 identity before changing production.
+
+## December 2026 Core upgrade audit
+
+On 2026-12-06, two disposable Kind clusters exercised Core `2026.12.0`.
+One upgraded an existing `2026.10.4` volume. The other started from a
+blank configuration. The candidate image digest was
+`sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6`.
+
+| Exercise | Observation |
+| --- | --- |
+| First boot and reconciliation | Owner creation, login, token revocation, editable core settings and HTTP trial/promotion worked. MQTT, Matter, its backup helper and the R2 backup agent loaded. A repeated hook corrected the declared core name and preserved a user change from seven retained backups to nine. |
+| Partial onboarding and missing files | With only the owner step complete, the hook finished the other three steps on its first run and promoted HTTP settings. Removing an included YAML file while HA was running prevented the HTTP trial restart. On the next pod startup the seed initializer restored the missing file, kept an edited script, and the hook completed. |
+| Existing volume | The owner and integration IDs survived the upgrade and restart. HTTP storage migrated from 2.2 to 3.2 and backup storage from 1.8 to 1.9. Core settings stayed at 1.4 and config entries at 1.5. |
+| HACS retirement | A fresh install started Marketplace. An upgrade removed the previously chart-installed HACS directory even when nobody had set it up. A populated migration preserved the config-entry ID, a renamed update entity, installed files, themes and dashboard resources. Core rewrote the dashboard card URL. The reconciler also passed tests for unmanaged directories, symlinks, development checkouts and repeated runs. |
+| Routes | Traefik served the HA and Zigbee2MQTT frontends. An authenticated WebSocket returned the expected Core version. A temporary Cloudflare Tunnel served HTTPS and the secure WebSocket authentication challenge through a header-restricted route. |
+| Matter | Client and server 1.6.1 communicated on WebSocket schema 15. HA reconnected after a controller restart. A separate controller selected by the user retained its URL and entry ID after the hook ran. Disabling Matter for a new installation created no Matter entry. |
+| Zigbee2MQTT | A snapshot job on the HA node fetched and validated a coordinator ZIP through MQTT. A forced response timeout preserved the last good ZIP byte for byte. Restoring it to an empty volume brought the simulated coordinator back online and another snapshot succeeded. |
+| Native backup and recovery | The R2 integration used isolated S3-compatible storage in Kind. An encrypted backup downloaded through HA, rejected a wrong password, and restored the original owner, entries and custom files onto an empty HA volume. The Matter initializer recovered the original fabric on a separate empty volume. A 57,364,480-byte encrypted backup used three upload parts and reproduced the original test payload digest after download and decryption. |
+| Rollback | The pre-upgrade native backup restored onto a fresh October volume. The October image accepted the original owner login and loaded the same integration entries. |
+
+The source comparison covered onboarding, config flows, HTTP, backup, native
+restore, registry migrations and Marketplace takeover. The candidate passed
+1,123 upstream tests across those interfaces and Matter entities. The
+chart verification also passed Helm rendering, OpenTofu checks, installer
+retry and cleanup tests, and the Matter supervisor suite.
+
+Kind used a simulated Zigbee coordinator and a Matter fabric with zero paired
+devices. Physical commissioning, Thread reachability and vendor-cloud sessions
+require the deployed LAN. The Matter server image stays at 1.6.1, but its
+initializer uses the HA image. This chart upgrade therefore rolls the Matter
+pod as well as Home Assistant.
+
+A Chromium session signed in as the owner, opened Settings → Marketplace,
+and found both declared URLs in editable Network settings fields.
 
 ## October 2026 upgrade audit
 

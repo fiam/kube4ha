@@ -61,8 +61,8 @@ onboarding:
   resources: {}
 
 # Run the pinned OHF Matter Server in its own pod on the host network, pinned
-# to Home Assistant's node. Home Assistant rollouts therefore never restart the
-# controller or force paired devices through a new session handshake.
+# to Home Assistant's node. A Core image upgrade also updates the Matter
+# initializer image and rolls the controller pod.
 # Seed-mode onboarding creates a missing Matter entry pointing at loopback;
 # existing entries (including external servers) are preserved. Pair devices
 # using the Companion app. Thread devices also need a Thread border router.
@@ -169,7 +169,7 @@ image:
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
   # Pin exact patches: see HOME_ASSISTANT_COMPATIBILITY.md before changing.
-  tag: "2026.10.4"
+  tag: "2026.12.0"
 
 # This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
 imagePullSecrets: []

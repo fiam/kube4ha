@@ -1,7 +1,7 @@
 # kube4ha — Kubernetes for Home Assistant
 
 [![Kubernetes v1.23+](https://img.shields.io/badge/Kubernetes-v1.23%2B-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](https://kubernetes.io/releases/)
-[![Home Assistant 2026.10.4](https://img.shields.io/badge/Home%20Assistant-2026.10.4-18BCF2?style=flat-square&logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
+[![Home Assistant 2026.12.0](https://img.shields.io/badge/Home%20Assistant-2026.12.0-18BCF2?style=flat-square&logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
 [![OpenTofu v1.12+](https://img.shields.io/badge/OpenTofu-v1.12%2B-FFDA18?style=flat-square&logo=opentofu&logoColor=black)](https://opentofu.org/)
 [![Helm 3](https://img.shields.io/badge/Helm-3-0F1689?style=flat-square&logo=helm&logoColor=white)](https://helm.sh/)
 
@@ -125,9 +125,9 @@ configuration.
 
 ## Matter devices
 
-Matter Server is enabled by default in its own pod beside Home Assistant, so
-Home Assistant rollouts never restart the controller or force paired devices
-through a new session handshake. Seed-mode deployments automatically add a
+Matter Server runs by default in its own pod beside Home Assistant. Restarting
+Home Assistant on its own keeps the controller online. A Core image upgrade
+also updates the Matter initializer and restarts the controller. Seed-mode deployments automatically add a
 missing Matter integration. Its URL is
 `ws://127.0.0.1:5580/ws`; use the Home Assistant Companion app to pair devices.
 Thread devices additionally require a Thread border router and working LAN

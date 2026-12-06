@@ -85,9 +85,8 @@ tasks:
         printf '%s\n' "$matter_render" | grep -Fq 'name: KUBE4HA_MATTER_BACKUP_ENABLED'
         printf '%s\n' "$matter_render" | grep -Fq 'name: matter-backup-install'
         printf '%s\n' "$matter_render" | grep -Fq 'name: matter-state-initialize'
-        # Matter runs in its own Deployment so Home Assistant rollouts never
-        # restart the controller. Both pods share the node's network namespace
-        # and the control socket directory.
+        # Matter has its own Deployment. Both pods share the node's network
+        # namespace and the control socket directory.
         matter_deployment="$(helm template matter-test charts/homeassistant \
           --show-only templates/matter-deployment.yaml)"
         printf '%s\n' "$matter_deployment" | grep -Fq 'name: matter-test-homeassistant-matter'

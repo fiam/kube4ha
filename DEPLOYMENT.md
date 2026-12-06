@@ -126,13 +126,13 @@ minutes to synchronize. Restore mode keeps the helper inactive.
 
 
 The chart runs the Open Home Foundation
-[`matterjs-server` 1.4.0](https://github.com/matter-js/matterjs-server/releases/tag/v1.4.0)
+[`matterjs-server` 1.6.1](https://github.com/matter-js/matterjs-server/releases/tag/v1.6.1)
 beside Home Assistant by default, in its own `<release>-homeassistant-matter`
 Deployment scheduled onto the Home Assistant pod's node. Both pods share the
 host network; the control API binds only to `127.0.0.1:5580` and has no Service
-or public route. Keeping the controller out of the Home Assistant pod means
-configuration changes, custom-integration updates, and Home Assistant upgrades
-never restart it. Every controller restart forces a new session handshake with
+or public route. Restarting just the Home Assistant pod keeps the controller
+online. Upgrading the Core image also changes the Matter initializer image
+and rolls the controller pod. Every controller restart forces a new session handshake with
 each paired device, and battery-powered Thread devices can take minutes to
 hours to accept one again.
 Seed-mode onboarding adds a missing Matter integration through Home Assistant's
@@ -448,7 +448,7 @@ Do not put the Cloudflare token, passwords, or generated Zigbee keys in either
 configuration file. They are retained only in encrypted OpenTofu state. Keep
 the recovery passphrase in a password manager.
 
-The chart supplies its Matter backup integration. For
+Home Assistant includes Marketplace. The chart supplies its Matter backup integration. For
 additional custom integrations, declare a public immutable archive in
 `homeassistant_remote_custom_components` or use a repository-local source in
 private Helm values. Follow [CUSTOM_INTEGRATIONS.md](CUSTOM_INTEGRATIONS.md)

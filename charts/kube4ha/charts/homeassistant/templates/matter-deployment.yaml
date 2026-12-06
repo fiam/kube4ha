@@ -4,8 +4,8 @@
 {{- fail "matterServer.backup.controlPath must be an absolute host path" }}
 {{- end }}
 {{- end }}
-# Matter runs in its own pod so Home Assistant rollouts, configuration
-# changes, and custom-integration updates never restart the controller. Every
+# Matter runs in its own pod. A Core image upgrade also updates the Matter
+# initializer image and rolls the controller. Every
 # controller restart forces a new CASE handshake with each paired device, and
 # sleepy Thread devices can take minutes to hours to accept one again.
 apiVersion: apps/v1

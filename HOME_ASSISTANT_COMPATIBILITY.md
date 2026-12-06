@@ -16,7 +16,7 @@ service baselines date to **2026-10-28**. Each audit below records its scope.
 | HACS | `2.0.5` (latest release checked; checksum unchanged) |
 | Matter Server / Python client | `1.6.1` / `1.4.0` |
 | cloudflared image | `2026.10.5` |
-| Zigbee2MQTT image | `2.14.2` |
+| Zigbee2MQTT image | `2.14.4` |
 | Resulting HTTP storage | `.storage/http`, store `2.2` |
 | Resulting core configuration storage | `.storage/core.config`, store `1.4` |
 | Resulting config-entry storage | `.storage/core.config_entries`, store `1.5` |
@@ -581,3 +581,23 @@ Restoring into an empty Matter PVC recovered the same fabric. HA reconnected
 automatically after the restored controller applied its timezone. The Matter,
 MQTT and backup-helper entries loaded. The chart and script checks passed,
 including all ten supervisor tests in the exact Matter Server image.
+
+## December 2026 Zigbee2MQTT upgrade
+
+The chart upgrades Zigbee2MQTT from `2.14.2` to `2.14.4`. The bridge adds
+validation for group IDs and join durations. The settings writer changes how
+it handles secret references under environment overrides, and the frontend
+adds a WebSocket ping interval. The chart continues to seed configuration from
+its existing ConfigMap and Secret.
+[Upstream changes](https://github.com/Koenkk/zigbee2mqtt/compare/2.14.2...2.14.4).
+
+A fresh Kind installation ran the previous chart with the Z-Stack emulator,
+two synthetic end-device records, Mosquitto and Home Assistant. The in-place
+Helm upgrade and rollback both preserved the coordinator identity, network
+settings and device records. MQTT health requests received matching responses,
+and the frontend served HTTP and reported the online bridge over WebSocket.
+
+After the upgrade, the chart's snapshot job produced a verified ZIP that was
+also present byte-for-byte in a native Home Assistant backup. Starting 2.14.4
+on an empty volume restored from that backup recovered the same coordinator,
+devices and Home Assistant entity registry.
